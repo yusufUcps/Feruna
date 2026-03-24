@@ -9,7 +9,6 @@ import (
 
 	"github.com/yusufUcps/Feruna/configs"
 	"github.com/yusufUcps/Feruna/internal"
-	// "github.com/yusufUcps/Feruna/internal"
 	"github.com/yusufUcps/Feruna/internal/infrastructure/database"
 	"github.com/yusufUcps/Feruna/internal/pkg/cloudinary"
 	"github.com/yusufUcps/Feruna/internal/pkg/openai"
