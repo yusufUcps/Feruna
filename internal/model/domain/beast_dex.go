@@ -12,6 +12,8 @@ type BeastDex struct {
 	BaseEnergy     	int `gorm:"default:0" json:"base_energy"`
 	BasePower      	int `gorm:"default:0" json:"base_power"`
 	BaseResistance 	int `gorm:"default:0" json:"base_resistance"`
+	BaseSpeed      	int `gorm:"default:0" json:"base_speed"`
+	BaseDefense    	int `gorm:"default:0" json:"base_defense"`
 
 	Attributes []Attribute `gorm:"many2many:beast_dex_atts;" json:"attributes"`
 	SkillDexes []SkillDex  `gorm:"foreignKey:BeastDexID" json:"skill_dexes"`

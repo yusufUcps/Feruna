@@ -8,8 +8,10 @@ import (
 )
 
 type AppConfig struct {
-	MySQL              MySQLConfig
-	OpenAI             OpenAI
+	MySQL      MySQLConfig
+	OpenAI     OpenAI
+	Cloudinary CloudinaryConfig
+	Jwt        JwtConfig
 }
 
 type MySQLConfig struct {
@@ -21,20 +23,22 @@ type MySQLConfig struct {
 }
 
 type OpenAI struct {
-	ApiKey      string
-	AssistantID string
+	ApiKey string
 }
 
-// type CloudinaryConfig struct {
-// 	CloudName string
-// 	ApiKey    string
-// 	ApiSecret string
-// }
+type CloudinaryConfig struct {
+	CloudName string
+	ApiKey    string
+	ApiSecret string
+}
+
+type JwtConfig struct {
+	JwtSecret string
+}
 
 // type MidtransConfig struct {
 // 	ServerKey string
 // }
-
 
 func LoadConfig() (*AppConfig, error) {
 	_, err := os.Stat(".env")
@@ -54,7 +58,15 @@ func LoadConfig() (*AppConfig, error) {
 			Database: os.Getenv("DB_NAME"),
 		},
 		OpenAI: OpenAI{
-			ApiKey:      os.Getenv("OPENAI_API_KEY"),
+			ApiKey: os.Getenv("OPENAI_API_KEY"),
+		},
+		Cloudinary: CloudinaryConfig{
+			CloudName: os.Getenv("CLOUDINARY_CLOUD_NAME"),
+			ApiKey:    os.Getenv("CLOUDINARY_API_KEY"),
+			ApiSecret: os.Getenv("CLOUDINARY_API_SECRET"),
+		},
+		Jwt: JwtConfig{
+			JwtSecret: os.Getenv("JWT_SECRET"),
 		},
 	}, nil
 }
