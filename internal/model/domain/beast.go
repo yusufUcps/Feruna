@@ -8,7 +8,7 @@ type Beast struct {
 	BeastDex   BeastDex `gorm:"foreignKey:BeastDexID" json:"beast_dex,omitempty"`
 
 	Level      int `gorm:"default:1" json:"level"`
-	experience int `gorm:"default:0" json:"experience"`
+	Experience int `gorm:"default:0" json:"experience"`
 	HP         int `gorm:"default:0" json:"hp"`
 	Energy     int `gorm:"default:0" json:"energy"`
 	Power      int `gorm:"default:0" json:"power"`
