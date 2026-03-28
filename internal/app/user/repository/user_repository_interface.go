@@ -12,6 +12,7 @@ type UserRepository interface {
 	UpdateLevel(userID uint, level int) error
 	GetAllUser() ([]domain.User, error)
 	GetUserByID(userID uint) (*domain.User, error)
+	GetUserByAccountID(accountID uint) (*domain.User, error)
 	GetUserByUsername(username string) (*domain.User, error)
 	CheckUsernameAvailable(username string) (bool, error)
 }
