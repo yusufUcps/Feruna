@@ -6,6 +6,8 @@ type Beast struct {
 
 	BeastDexID uint     `gorm:"index;not null" json:"beast_dex_id"`
 	BeastDex   BeastDex `gorm:"foreignKey:BeastDexID" json:"beast_dex,omitempty"`
+	Rarity        	string `gorm:"type:varchar(50)" json:"rarity"`
+	Quality       	string `gorm:"type:varchar(50)" json:"quality"`
 
 	Level      int `gorm:"default:1" json:"level"`
 	Experience int `gorm:"default:0" json:"experience"`

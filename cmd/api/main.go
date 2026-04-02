@@ -1,18 +1,18 @@
 package main
 
 import (
-	// "context"
+	"context"
 	"net/http"
-	// "os"
-	// "os/signal"
-	// "syscall"
+	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/yusufUcps/Feruna/configs"
 	"github.com/yusufUcps/Feruna/internal"
 	"github.com/yusufUcps/Feruna/internal/infrastructure/database"
 	"github.com/yusufUcps/Feruna/internal/pkg/cloudinary"
-	"github.com/yusufUcps/Feruna/internal/pkg/openai"
 	"github.com/yusufUcps/Feruna/internal/pkg/jwt"
+	"github.com/yusufUcps/Feruna/internal/pkg/openai"
 
 	"github.com/go-playground/validator"
 	"github.com/labstack/echo/v4"
@@ -43,26 +43,17 @@ func main() {
 	//Create an Openai instance
 	openAi := openai.NewOpenAi(&config.OpenAI)
 
-	jwt:= jwt.NewJwt(&config.Jwt)
-
-	// Create an Midtrans Core Api instance
-	// midtransCoreApi := midtrans.NewMidtransCoreApi(&config.Midtrans)
-
+	jwt := jwt.NewJwt(&config.Jwt)
 
 	// Create an Echo instance
 	e := echo.New()
 
-
 	internal.Setup(db, e, validate, openAi, cloudinaryUploader, jwt)
 
-	// Serve static HTML file for the root path
-	// e.GET("/", func(c echo.Context) error {
-	// 	file, err := static.Content.ReadFile("index.html")
-	// 	if err != nil {
-	// 		return c.String(http.StatusInternalServerError, "Error reading HTML file")
-	// 	}
-	// 	return c.HTMLBlob(http.StatusOK, file)
-	// })
+	// Health check endpoint
+	e.GET("/", func(c echo.Context) error {
+		return c.JSON(http.StatusOK, map[string]string{"message": "Feruna API is running"})
+	})
 
 	// Middleware and server configuration
 	e.Pre(middleware.RemoveTrailingSlash())
@@ -81,14 +72,14 @@ func main() {
 	}()
 
 	// Wait for interrupt signal to gracefully shutdown the server
-	// quit := make(chan os.Signal, 1)
-	// signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
-	// <-quit
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	<-quit
 
 	// // Shutdown Echo gracefully
-	// if err := e.Shutdown(context.Background()); err != nil {
-	// 	logrus.Fatal("Error shutting down server:", err)
-	// }
+	if err := e.Shutdown(context.Background()); err != nil {
+		logrus.Fatal("Error shutting down server:", err)
+	}
 
 	logrus.Info("Server shut down gracefully")
 }

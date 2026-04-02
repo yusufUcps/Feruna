@@ -12,6 +12,32 @@ import (
 	"github.com/yusufUcps/Feruna/internal/model/web"
 )
 
+var allowedRarityOrder = []string{
+	"common",
+	"uncommon",
+	"rare",
+	"epic",
+	"legendary",
+	"mythic",
+	"ancient",
+	"divine",
+	"transcendent",
+	"primordial",
+}
+
+var allowedQualityOrder = []string{
+	"baby",
+	"juvenile",
+	"adolescent",
+	"adult",
+	"elite",
+	"veteran",
+	"champion",
+	"apex",
+	"ascendant",
+	"eternal",
+}
+
 const beastGenerationPrompt = `You are a game content designer for a monster collecting RPG.
 Generate exactly one beast in valid JSON only.
 
@@ -77,12 +103,26 @@ Rules:
 - Output JSON only, no markdown.
 - Do not include IDs or foreign keys.
 - Keep numbers balanced for an RPG.
+- "rarity" must be exactly one of these 10 levels (ascending): common, uncommon, rare, epic, legendary, mythic, ancient, divine, transcendent, primordial.
+- "quality" must be exactly one of these 10 levels (ascending), starting from baby: baby, juvenile, adolescent, adult, elite, veteran, champion, apex, ascendant, eternal.
 - Generate at least 1 and at most 6 skills.
-- Each skill must have at least 1 effect.
-- Each effect must have exactly 2 effect_lines.
+- "beast_dex.description" must be long and highly detailed. A long paragraph is preferred.
+- "beast_dex.description" must describe the beast's physical form in words (body shape, limbs, skin/fur/scales, face, aura, colors, size, posture, movement style, and distinctive visual traits).
+- The description should be vivid and complete so a reader can clearly imagine the beast without seeing an image.
+- Prioritize rich descriptive wording over brevity.
+- Skills may have attributes and may have effects.
+- If a skill has attributes but no effects, that is valid.
+- If a skill has effects but no attributes, that is valid.
+- If a skill has neither attributes nor effects, it must be a direct power skill and "power" must be > 0.
+- If a skill has effects, each effect should include exactly 2 effect_lines.
 - The 2 effect_lines must use conditions "success" and "failed".
 - The "success" line describes what happens when the effect is applied.
 - The "failed" line describes what happens when the effect does not apply or misses.
+- For each effect:
+  - "change" is the percentage change on the selected "stat" and can be positive (buff) or negative (debuff).
+  - "prob" is the success percentage from 0 to 100.
+  - "time" is the number of turns the effect lasts when it succeeds.
+  - Example: defense buff 10% for 3 turns with guaranteed success => stat="defense", change=10, prob=100, time=3.
 - The beast and skills must be consistent with the user's description.
 - "prompt" must be a polished image prompt for generating the beast artwork.
 - If the user requests a number of skills, obey it.`
@@ -110,7 +150,7 @@ func (o *OpenAiImpl) GenerateBeast(ctx context.Context, request web.GenerateBeas
 
 	client := openai.NewClient(o.OpenAIConfig.ApiKey)
 	userPrompt := fmt.Sprintf(
-		"Description: %s\nSkill count: %d\nLanguage: %s\nReturn field values in the requested language when natural, but keep enum-like type values in English.",
+		"Description: %s\nSkill count: %d\nLanguage: %s\nGenerate a very detailed and long beast_dex.description with rich visual wording.\nReturn field values in the requested language when natural, but keep enum-like type values in English.",
 		request.Description,
 		request.SkillCount,
 		request.Language,
@@ -157,9 +197,26 @@ func (o *OpenAiImpl) GenerateBeast(ctx context.Context, request web.GenerateBeas
 		result.Description = request.Description
 	}
 
-	// normalizeEffectLines(&result)
+	normalizeRarityAndQuality(&result)
+	normalizeEffectLines(&result)
+	normalizeSkillRules(&result)
 
 	return &result, nil
+}
+
+func normalizeRarityAndQuality(result *web.GenerateBeastResponse) {
+	result.BeastDex.Rarity = normalizeEnumValue(result.BeastDex.Rarity, allowedRarityOrder, "common")
+	result.BeastDex.Quality = normalizeEnumValue(result.BeastDex.Quality, allowedQualityOrder, "baby")
+}
+
+func normalizeEnumValue(value string, allowed []string, fallback string) string {
+	cleaned := strings.ToLower(strings.TrimSpace(value))
+	for _, item := range allowed {
+		if cleaned == item {
+			return item
+		}
+	}
+	return fallback
 }
 
 func normalizeEffectLines(result *web.GenerateBeastResponse) {
@@ -197,6 +254,29 @@ func normalizeEffectLines(result *web.GenerateBeastResponse) {
 					Condition: "failed",
 					Line:      failedLine,
 				},
+			}
+		}
+	}
+}
+
+func normalizeSkillRules(result *web.GenerateBeastResponse) {
+	for skillIndex := range result.BeastDex.SkillDexes {
+		skill := &result.BeastDex.SkillDexes[skillIndex]
+
+		if len(skill.Attributes) == 0 && len(skill.Effects) == 0 && skill.Power <= 0 {
+			skill.Power = 10
+		}
+
+		for effectIndex := range skill.Effects {
+			effect := &skill.Effects[effectIndex]
+			if effect.Prob < 0 {
+				effect.Prob = 0
+			}
+			if effect.Prob > 100 {
+				effect.Prob = 100
+			}
+			if effect.Time < 0 {
+				effect.Time = 0
 			}
 		}
 	}
