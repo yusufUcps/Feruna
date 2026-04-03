@@ -4,7 +4,6 @@ import "time"
 
 type HistoryItems struct {
 	ID        uint      `gorm:"primaryKey" json:"id"`
-	UserID    uint      `gorm:"index;not null" json:"user_id"`
 	StorageID uint      `gorm:"index" json:"storage_id"`
 
 	Message   string    `gorm:"type:text" json:"message"`

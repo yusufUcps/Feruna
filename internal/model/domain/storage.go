@@ -8,7 +8,6 @@ type Storage struct {
 
 	Quantity  int  `json:"quantity"`
 
-	User      User    `gorm:"foreignKey:UserID" json:"user,omitempty"`
 	ItemDex   ItemDex `gorm:"foreignKey:ItemDexID" json:"item_dex,omitempty"`
 }
 
