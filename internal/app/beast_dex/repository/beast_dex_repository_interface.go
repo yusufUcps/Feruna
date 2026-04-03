@@ -6,7 +6,7 @@ import (
 )
 
 type BeastDexRepository interface {
-	CreateBeastDex(beastDex *domain.BeastDex, attributeIDs []uint) error
+	CreateBeastDex(beastDex *domain.BeastDex, attributeIDs []uint, weaknessAttributeIDs []uint) error
 	GetBeastDexByID(beastDexID uint) (*domain.BeastDex, error)
 }
 

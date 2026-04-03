@@ -2,11 +2,23 @@ package handler
 
 import (
 	"errors"
+	"fmt"
+	"strconv"
 
 	"github.com/labstack/echo/v4"
 	"github.com/yusufUcps/Feruna/internal/pkg/res"
 	"gorm.io/gorm"
 )
+
+func parseBeastDexID(ctx echo.Context) (uint, error) {
+	beastDexIDParam := ctx.Param("id")
+	beastDexID, err := strconv.ParseUint(beastDexIDParam, 10, 64)
+	if err != nil {
+		return 0, fmt.Errorf("invalid beast dex id")
+	}
+
+	return uint(beastDexID), nil
+}
 
 func handleBeastDexError(ctx echo.Context, err error, notFoundMessage string) error {
 	if errors.Is(err, gorm.ErrRecordNotFound) {

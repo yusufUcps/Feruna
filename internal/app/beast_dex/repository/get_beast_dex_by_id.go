@@ -7,6 +7,7 @@ func (r *BeastDexRepositoryImpl) GetBeastDexByID(beastDexID uint) (*domain.Beast
 
 	if err := r.DB.
 		Preload("Attributes").
+		Preload("WeaknessAttributes").
 		Preload("SkillDexes.Attributes").
 		Preload("SkillDexes.Effects").
 		Preload("SkillDexes.Effects.EffectLines").

@@ -1,35 +1,41 @@
 package service
 
 import (
-	"fmt"
-
 	"github.com/yusufUcps/Feruna/internal/model/domain"
 	"github.com/yusufUcps/Feruna/internal/model/web"
 )
 
 func (s *BeastDexServiceImpl) CreateBeastDex(request *web.CreateBeastDexRequest) (*domain.BeastDex, error) {
+	resolver, err := s.newAttributeResolver()
+	if err != nil {
+		return nil, err
+	}
+
 	attributeIDs := make([]uint, 0, len(request.ExistingAttributeIDs)+len(request.Attributes))
 	attributeIDs = append(attributeIDs, request.ExistingAttributeIDs...)
+	weaknessAttributeIDs := make([]uint, 0, len(request.ExistingWeaknessAttributeIDs)+len(request.WeaknessAttributes))
+	weaknessAttributeIDs = append(weaknessAttributeIDs, request.ExistingWeaknessAttributeIDs...)
 
 	for _, attrRequest := range request.Attributes {
-		isAvailable, err := s.AttributeRepository.CheckAttributeNameAvailable(attrRequest.Name)
+		attribute, err := resolver.ResolveRequestAttribute(attrRequest)
 		if err != nil {
 			return nil, err
 		}
-		if !isAvailable {
-			return nil, fmt.Errorf("attribute name already exists")
+		if attribute == nil {
+			continue
 		}
+		attributeIDs = append(attributeIDs, attribute.ID)
+	}
 
-		attribute := &domain.Attribute{
-			Name:        attrRequest.Name,
-			Description: attrRequest.Description,
-		}
-
-		if err := s.AttributeRepository.CreateAttribute(attribute); err != nil {
+	for _, attrRequest := range request.WeaknessAttributes {
+		attribute, err := resolver.ResolveRequestAttribute(attrRequest)
+		if err != nil {
 			return nil, err
 		}
-
-		attributeIDs = append(attributeIDs, attribute.ID)
+		if attribute == nil {
+			continue
+		}
+		weaknessAttributeIDs = append(weaknessAttributeIDs, attribute.ID)
 	}
 
 	beastDex := &domain.BeastDex{
@@ -46,15 +52,12 @@ func (s *BeastDexServiceImpl) CreateBeastDex(request *web.CreateBeastDexRequest)
 		BaseDefense:    request.BaseDefense,
 	}
 
-	if err := s.BeastDexRepository.CreateBeastDex(beastDex, attributeIDs); err != nil {
+	if err := s.BeastDexRepository.CreateBeastDex(beastDex, attributeIDs, weaknessAttributeIDs); err != nil {
 		return nil, err
 	}
 
 	for _, skillRequest := range request.SkillDexes {
 		skillAttributeIDs := skillRequest.AttributeIDs
-		if len(skillAttributeIDs) == 0 && len(attributeIDs) > 0 {
-			skillAttributeIDs = append(skillAttributeIDs, attributeIDs...)
-		}
 
 		skillDex := &domain.SkillDex{
 			Name:        skillRequest.Name,

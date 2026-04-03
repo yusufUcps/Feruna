@@ -13,59 +13,35 @@ func (s *BeastDexServiceImpl) GenerateBeastAndCreate(ctx context.Context, reques
 		return nil, err
 	}
 
-	attributeIDs := make([]uint, 0, len(generated.BeastDex.Attributes))
-	attributeIDByName := make(map[string]uint, len(generated.BeastDex.Attributes))
+	resolver, err := s.newAttributeResolver()
+	if err != nil {
+		return nil, err
+	}
 
-	for _, attr := range generated.BeastDex.Attributes {
-		key := normalizeAttributeKey(attr.Name)
-		if key == "" {
-			continue
-		}
-		if _, exists := attributeIDByName[key]; exists {
-			continue
-		}
+	attributeIDs, err := resolver.ResolveIDs(generated.BeastDex.Attributes)
+	if err != nil {
+		return nil, err
+	}
 
-		isAvailable, err := s.AttributeRepository.CheckAttributeNameAvailable(attr.Name)
-		if err != nil {
-			return nil, err
-		}
-
-		if isAvailable {
-			newAttr := &domain.Attribute{
-				Name:        attr.Name,
-				Description: attr.Description,
-			}
-			if err := s.AttributeRepository.CreateAttribute(newAttr); err != nil {
-				return nil, err
-			}
-
-			attributeIDByName[key] = newAttr.ID
-			attributeIDs = append(attributeIDs, newAttr.ID)
-			continue
-		}
-
-		existingAttr, err := s.AttributeRepository.GetAttributeByName(attr.Name)
-		if err != nil {
-			return nil, err
-		}
-
-		attributeIDByName[key] = existingAttr.ID
-		attributeIDs = append(attributeIDs, existingAttr.ID)
+	weaknessAttributeIDs, err := resolver.ResolveIDs(generated.BeastDex.WeaknessAttributes)
+	if err != nil {
+		return nil, err
 	}
 
 	createRequest := &web.CreateBeastDexRequest{
-		Name:                 generated.BeastDex.Name,
-		Species:              generated.BeastDex.Species,
-		Rarity:               generated.BeastDex.Rarity,
-		Quality:              generated.BeastDex.Quality,
-		Description:          generated.BeastDex.Description,
-		BaseHP:               generated.BeastDex.BaseHP,
-		BaseEnergy:           generated.BeastDex.BaseEnergy,
-		BasePower:            generated.BeastDex.BasePower,
-		BaseResistance:       generated.BeastDex.BaseResistance,
-		BaseSpeed:            generated.BeastDex.BaseSpeed,
-		BaseDefense:          generated.BeastDex.BaseDefense,
-		ExistingAttributeIDs: attributeIDs,
+		Name:                         generated.BeastDex.Name,
+		Species:                      generated.BeastDex.Species,
+		Rarity:                       generated.BeastDex.Rarity,
+		Quality:                      generated.BeastDex.Quality,
+		Description:                  generated.BeastDex.Description,
+		BaseHP:                       generated.BeastDex.BaseHP,
+		BaseEnergy:                   generated.BeastDex.BaseEnergy,
+		BasePower:                    generated.BeastDex.BasePower,
+		BaseResistance:               generated.BeastDex.BaseResistance,
+		BaseSpeed:                    generated.BeastDex.BaseSpeed,
+		BaseDefense:                  generated.BeastDex.BaseDefense,
+		ExistingAttributeIDs:         attributeIDs,
+		ExistingWeaknessAttributeIDs: weaknessAttributeIDs,
 	}
 
 	createdBeast, err := s.CreateBeastDex(createRequest)
@@ -74,23 +50,9 @@ func (s *BeastDexServiceImpl) GenerateBeastAndCreate(ctx context.Context, reques
 	}
 
 	for _, skill := range generated.BeastDex.SkillDexes {
-		skillAttributeIDs := make([]uint, 0, len(skill.Attributes))
-		seenSkillAttr := make(map[uint]struct{}, len(skill.Attributes))
-		for _, skillAttr := range skill.Attributes {
-			key := normalizeAttributeKey(skillAttr.Name)
-			id, ok := attributeIDByName[key]
-			if !ok {
-				continue
-			}
-			if _, seen := seenSkillAttr[id]; seen {
-				continue
-			}
-			seenSkillAttr[id] = struct{}{}
-			skillAttributeIDs = append(skillAttributeIDs, id)
-		}
-
-		if len(skillAttributeIDs) == 0 && len(attributeIDs) > 0 {
-			skillAttributeIDs = append(skillAttributeIDs, attributeIDs...)
+		skillAttributeIDs, err := resolver.ResolveIDs(skill.Attributes)
+		if err != nil {
+			return nil, err
 		}
 
 		skillDex := &domain.SkillDex{

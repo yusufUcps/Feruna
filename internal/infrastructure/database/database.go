@@ -33,6 +33,7 @@ func migration(db *gorm.DB) {
 		&domain.Attribute{},
 		&domain.BeastDex{},
 		&domain.BeastDexAtt{},
+		&domain.BeastDexWeaknessAtt{},
 		&domain.SkillDex{},
 		&domain.SkillDexAtt{},
 		&domain.Beast{},

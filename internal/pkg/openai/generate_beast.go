@@ -64,6 +64,12 @@ The JSON must match this shape:
         "description": "string"
       }
     ],
+    "weakness_attributes": [
+      {
+        "name": "string",
+        "description": "string"
+      }
+    ],
     "skill_dexes": [
       {
         "name": "string",
@@ -110,7 +116,13 @@ Rules:
 - "beast_dex.description" must describe the beast's physical form in words (body shape, limbs, skin/fur/scales, face, aura, colors, size, posture, movement style, and distinctive visual traits).
 - The description should be vivid and complete so a reader can clearly imagine the beast without seeing an image.
 - Prioritize rich descriptive wording over brevity.
+- "beast_dex.attributes" may contain more than one attribute when it fits the concept.
+- "beast_dex.weakness_attributes" should list the elemental or thematic attributes this beast is weak against, and should usually differ from its main attributes.
 - Skills may have attributes and may have effects.
+- Skill attributes must be chosen to match the beast's main attributes, the skill type, and the behavior of the skill's effects.
+- Combat-oriented skills must use combat-relevant attributes that stay aligned with the beast's main battle identity.
+- Utility or non-combat skills may use non-battle attributes when appropriate, such as traversal, crafting, scouting, social, environmental, or exploration themes.
+- If a generated skill attribute has the same meaning as an existing attribute, reuse that meaning instead of inventing a duplicate.
 - If a skill has attributes but no effects, that is valid.
 - If a skill has effects but no attributes, that is valid.
 - If a skill has neither attributes nor effects, it must be a direct power skill and "power" must be > 0.
@@ -198,6 +210,7 @@ func (o *OpenAiImpl) GenerateBeast(ctx context.Context, request web.GenerateBeas
 	}
 
 	normalizeRarityAndQuality(&result)
+	normalizeBeastAttributes(&result)
 	normalizeEffectLines(&result)
 	normalizeSkillRules(&result)
 
@@ -207,6 +220,33 @@ func (o *OpenAiImpl) GenerateBeast(ctx context.Context, request web.GenerateBeas
 func normalizeRarityAndQuality(result *web.GenerateBeastResponse) {
 	result.BeastDex.Rarity = normalizeEnumValue(result.BeastDex.Rarity, allowedRarityOrder, "common")
 	result.BeastDex.Quality = normalizeEnumValue(result.BeastDex.Quality, allowedQualityOrder, "baby")
+}
+
+func normalizeBeastAttributes(result *web.GenerateBeastResponse) {
+	result.BeastDex.Attributes = uniqueAttributes(result.BeastDex.Attributes)
+	result.BeastDex.WeaknessAttributes = uniqueAttributes(result.BeastDex.WeaknessAttributes)
+
+	mainKeys := make(map[string]struct{}, len(result.BeastDex.Attributes))
+	for _, attr := range result.BeastDex.Attributes {
+		key := normalizeAttributeName(attr.Name)
+		if key == "" {
+			continue
+		}
+		mainKeys[key] = struct{}{}
+	}
+
+	filteredWeaknesses := make([]domain.Attribute, 0, len(result.BeastDex.WeaknessAttributes))
+	for _, attr := range result.BeastDex.WeaknessAttributes {
+		key := normalizeAttributeName(attr.Name)
+		if key == "" {
+			continue
+		}
+		if _, exists := mainKeys[key]; exists {
+			continue
+		}
+		filteredWeaknesses = append(filteredWeaknesses, attr)
+	}
+	result.BeastDex.WeaknessAttributes = filteredWeaknesses
 }
 
 func normalizeEnumValue(value string, allowed []string, fallback string) string {
@@ -260,8 +300,74 @@ func normalizeEffectLines(result *web.GenerateBeastResponse) {
 }
 
 func normalizeSkillRules(result *web.GenerateBeastResponse) {
+	beastAttributes := uniqueAttributes(result.BeastDex.Attributes)
+	beastAttributeNames := make([]string, 0, len(beastAttributes))
+	beastAttributeByName := make(map[string]domain.Attribute, len(beastAttributes))
+	for _, attr := range beastAttributes {
+		key := normalizeAttributeName(attr.Name)
+		if key == "" {
+			continue
+		}
+		beastAttributeNames = append(beastAttributeNames, key)
+		beastAttributeByName[key] = attr
+	}
+
 	for skillIndex := range result.BeastDex.SkillDexes {
 		skill := &result.BeastDex.SkillDexes[skillIndex]
+		skill.Attributes = uniqueAttributes(skill.Attributes)
+		utilitySkill := isUtilitySkill(skill)
+
+		resolvedSkillAttributes := make([]domain.Attribute, 0, len(skill.Attributes))
+		resolvedSeen := make(map[string]struct{}, len(skill.Attributes))
+
+		for _, attr := range skill.Attributes {
+			key := normalizeAttributeName(attr.Name)
+			if key == "" {
+				continue
+			}
+			if utilitySkill {
+				if _, exists := resolvedSeen[key]; exists {
+					continue
+				}
+				resolvedSeen[key] = struct{}{}
+				resolvedSkillAttributes = append(resolvedSkillAttributes, attr)
+				continue
+			}
+			if beastAttr, ok := beastAttributeByName[key]; ok {
+				if _, exists := resolvedSeen[key]; exists {
+					continue
+				}
+				resolvedSeen[key] = struct{}{}
+				resolvedSkillAttributes = append(resolvedSkillAttributes, beastAttr)
+			}
+		}
+
+		if len(resolvedSkillAttributes) == 0 {
+			if utilitySkill {
+				resolvedSkillAttributes = append(resolvedSkillAttributes, inferUtilitySkillAttributes(skill)...)
+			} else {
+				inferredNames := inferSkillAttributeNames(skill, beastAttributeNames)
+				for _, name := range inferredNames {
+					if _, exists := resolvedSeen[name]; exists {
+						continue
+					}
+					beastAttr, ok := beastAttributeByName[name]
+					if !ok {
+						continue
+					}
+					resolvedSeen[name] = struct{}{}
+					resolvedSkillAttributes = append(resolvedSkillAttributes, beastAttr)
+				}
+			}
+		}
+
+		if !utilitySkill && len(resolvedSkillAttributes) == 0 && len(beastAttributes) > 0 {
+			resolvedSkillAttributes = append(resolvedSkillAttributes, beastAttributes[0])
+			if len(skill.Effects) > 0 && len(beastAttributes) > 1 {
+				resolvedSkillAttributes = append(resolvedSkillAttributes, beastAttributes[1])
+			}
+		}
+		skill.Attributes = resolvedSkillAttributes
 
 		if len(skill.Attributes) == 0 && len(skill.Effects) == 0 && skill.Power <= 0 {
 			skill.Power = 10
@@ -280,4 +386,143 @@ func normalizeSkillRules(result *web.GenerateBeastResponse) {
 			}
 		}
 	}
+}
+
+func uniqueAttributes(attributes []domain.Attribute) []domain.Attribute {
+	unique := make([]domain.Attribute, 0, len(attributes))
+	seen := make(map[string]struct{}, len(attributes))
+	for _, attr := range attributes {
+		name := strings.TrimSpace(attr.Name)
+		key := normalizeAttributeName(name)
+		if key == "" {
+			continue
+		}
+		if _, exists := seen[key]; exists {
+			continue
+		}
+		seen[key] = struct{}{}
+		attr.Name = name
+		attr.Description = strings.TrimSpace(attr.Description)
+		unique = append(unique, attr)
+	}
+	return unique
+}
+
+func inferSkillAttributeNames(skill *domain.SkillDex, beastAttributeNames []string) []string {
+	matched := make([]string, 0, len(beastAttributeNames))
+	textPool := strings.ToLower(strings.TrimSpace(skill.Name + " " + skill.Description + " " + skill.Type))
+	for _, effect := range skill.Effects {
+		textPool += " " + strings.ToLower(strings.TrimSpace(effect.Name+" "+effect.Description+" "+effect.Type+" "+effect.Stat))
+	}
+
+	for _, attrName := range beastAttributeNames {
+		if attrName != "" && strings.Contains(textPool, attrName) {
+			matched = append(matched, attrName)
+		}
+	}
+
+	if len(matched) > 0 {
+		return matched
+	}
+
+	if len(skill.Effects) > 0 && len(beastAttributeNames) > 0 {
+		limit := min(len(beastAttributeNames), 2)
+		return beastAttributeNames[:limit]
+	}
+
+	if len(beastAttributeNames) > 0 {
+		return beastAttributeNames[:1]
+	}
+
+	return nil
+}
+
+func inferUtilitySkillAttributes(skill *domain.SkillDex) []domain.Attribute {
+	candidates := uniqueAttributes(skill.Attributes)
+	if len(candidates) > 0 {
+		return candidates
+	}
+
+	textPool := strings.ToLower(strings.TrimSpace(skill.Name + " " + skill.Description + " " + skill.Type))
+	for _, effect := range skill.Effects {
+		textPool += " " + strings.ToLower(strings.TrimSpace(effect.Name+" "+effect.Description+" "+effect.Type+" "+effect.Stat))
+	}
+
+	type keywordGroup struct {
+		name        string
+		description string
+		keywords    []string
+	}
+
+	groups := []keywordGroup{
+		{name: "scouting", description: "Berhubungan dengan pelacakan, pengintaian, atau pencarian informasi di luar pertempuran.", keywords: []string{"scout", "tracking", "track", "vision", "detect", "search", "intel", "map", "radar"}},
+		{name: "mobility", description: "Berhubungan dengan perjalanan, perpindahan, atau menjelajah lingkungan di luar pertempuran.", keywords: []string{"travel", "traverse", "glide", "fly", "dash", "climb", "swim", "cross", "mobility"}},
+		{name: "crafting", description: "Berhubungan dengan meracik, membangun, mengolah, atau memproduksi sesuatu di luar pertempuran.", keywords: []string{"craft", "forge", "brew", "cook", "build", "harvest", "gather", "refine"}},
+		{name: "survival", description: "Berhubungan dengan bertahan hidup, adaptasi lingkungan, perlindungan cuaca, atau kebutuhan perjalanan.", keywords: []string{"survival", "camp", "shelter", "weather", "adapt", "endure", "sustain", "resource"}},
+		{name: "social", description: "Berhubungan dengan interaksi sosial, komunikasi, negosiasi, atau pengaruh non-tempur.", keywords: []string{"social", "speak", "charm", "negotiate", "command", "signal", "communicate", "diplomacy"}},
+		{name: "utility", description: "Berhubungan dengan fungsi bantu umum yang tidak terikat langsung pada pertempuran.", keywords: []string{"utility", "support", "assist", "helper", "tool", "service"}},
+	}
+
+	inferred := make([]domain.Attribute, 0, 2)
+	for _, group := range groups {
+		for _, keyword := range group.keywords {
+			if !strings.Contains(textPool, keyword) {
+				continue
+			}
+			inferred = append(inferred, domain.Attribute{
+				Name:        group.name,
+				Description: group.description,
+			})
+			break
+		}
+	}
+
+	if len(inferred) == 0 && hasUtilityEffect(skill) {
+		inferred = append(inferred, domain.Attribute{
+			Name:        "utility",
+			Description: "Berhubungan dengan fungsi bantu umum yang tidak terikat langsung pada pertempuran.",
+		})
+	}
+
+	return uniqueAttributes(inferred)
+}
+
+func isUtilitySkill(skill *domain.SkillDex) bool {
+	if skill == nil {
+		return false
+	}
+
+	if hasCombatEffect(skill) || skill.Power > 0 {
+		return false
+	}
+
+	skillType := strings.ToLower(strings.TrimSpace(skill.Type))
+	if skillType == "support" || skillType == "passive" {
+		return hasUtilityEffect(skill) || strings.Contains(strings.ToLower(skill.Description), "utility")
+	}
+
+	return hasUtilityEffect(skill)
+}
+
+func hasCombatEffect(skill *domain.SkillDex) bool {
+	for _, effect := range skill.Effects {
+		switch strings.ToLower(strings.TrimSpace(effect.Type)) {
+		case "damage", "buff", "debuff", "heal", "shield", "control":
+			return true
+		}
+	}
+	return false
+}
+
+func hasUtilityEffect(skill *domain.SkillDex) bool {
+	for _, effect := range skill.Effects {
+		if strings.ToLower(strings.TrimSpace(effect.Type)) == "utility" {
+			return true
+		}
+	}
+	return false
+}
+
+func normalizeAttributeName(name string) string {
+	return strings.ToLower(strings.TrimSpace(name))
 }
