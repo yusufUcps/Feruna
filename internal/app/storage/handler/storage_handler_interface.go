@@ -9,6 +9,7 @@ import (
 type StorageHandler interface {
 	CreateStorage(ctx echo.Context) error
 	UpdateStorage(ctx echo.Context) error
+	UseStorage(ctx echo.Context) error
 	DeleteStorage(ctx echo.Context) error
 	GetStorageByID(ctx echo.Context) error
 	GetAllStorage(ctx echo.Context) error

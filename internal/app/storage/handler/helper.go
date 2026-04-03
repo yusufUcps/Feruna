@@ -29,5 +29,9 @@ func handleStorageError(ctx echo.Context, err error, notFoundMessage string) err
 		return res.StatusAlreadyExist(ctx, "storage for this user and item already exists", err)
 	}
 
+	if err.Error() == "insufficient item quantity in storage" {
+		return res.StatusBadRequest(ctx, "insufficient item quantity in storage", err)
+	}
+
 	return res.StatusInternalServerError(ctx, "internal server error", err)
 }
