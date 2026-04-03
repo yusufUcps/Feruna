@@ -57,6 +57,7 @@ func (s *BeastDexServiceImpl) CreateBeastDex(request *web.CreateBeastDexRequest)
 	}
 
 	for _, skillRequest := range request.SkillDexes {
+		beastDexID := beastDex.ID
 		skillAttributeIDs := skillRequest.AttributeIDs
 
 		skillDex := &domain.SkillDex{
@@ -65,7 +66,7 @@ func (s *BeastDexServiceImpl) CreateBeastDex(request *web.CreateBeastDexRequest)
 			Type:        skillRequest.Type,
 			Cost:        skillRequest.Cost,
 			Power:       skillRequest.Power,
-			BeastDexID:  beastDex.ID,
+			BeastDexID:  &beastDexID,
 		}
 
 		if err := s.SkillDexRepository.CreateSkillDex(skillDex, skillAttributeIDs); err != nil {

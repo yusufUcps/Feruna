@@ -50,6 +50,7 @@ func (s *BeastDexServiceImpl) GenerateBeastAndCreate(ctx context.Context, reques
 	}
 
 	for _, skill := range generated.BeastDex.SkillDexes {
+		beastDexID := createdBeast.ID
 		skillAttributeIDs, err := resolver.ResolveIDs(skill.Attributes)
 		if err != nil {
 			return nil, err
@@ -61,7 +62,7 @@ func (s *BeastDexServiceImpl) GenerateBeastAndCreate(ctx context.Context, reques
 			Type:        skill.Type,
 			Cost:        skill.Cost,
 			Power:       skill.Power,
-			BeastDexID:  createdBeast.ID,
+			BeastDexID:  &beastDexID,
 		}
 
 		if err := s.SkillDexRepository.CreateSkillDex(skillDex, skillAttributeIDs); err != nil {

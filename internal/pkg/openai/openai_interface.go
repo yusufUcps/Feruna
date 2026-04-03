@@ -9,6 +9,8 @@ import (
 
 type OpenAi interface {
 	GenerateBeast(ctx context.Context, request web.GenerateBeastRequest) (*web.GenerateBeastResponse, error)
+	GenerateItem(ctx context.Context, request web.GenerateItemRequest) (*web.GenerateItemResponse, error)
+	GenerateTechnique(ctx context.Context, request web.GenerateTechniqueRequest) (*web.GenerateTechniqueResponse, error)
 }
 
 type OpenAiImpl struct {

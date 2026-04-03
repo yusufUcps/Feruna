@@ -10,6 +10,7 @@ import (
 	"github.com/yusufUcps/Feruna/internal/app/item_dex"
 	"github.com/yusufUcps/Feruna/internal/app/skill_dex"
 	"github.com/yusufUcps/Feruna/internal/app/storage"
+	"github.com/yusufUcps/Feruna/internal/app/technique_dex"
 	"github.com/yusufUcps/Feruna/internal/app/user"
 	"github.com/yusufUcps/Feruna/internal/middleware"
 	"github.com/yusufUcps/Feruna/internal/pkg/cloudinary"
@@ -28,7 +29,8 @@ func AppSetup(db *gorm.DB, e *echo.Echo, validate *validator.Validate, openAi op
 	attribute.AttributeSetup(db, e, validate)
 	beastdex.BeastDexSetup(db, e, validate, openAi)
 	efect.EfectSetup(db, e, validate)
-	itemdex.ItemDexSetup(db, e, validate)
+	itemdex.ItemDexSetup(db, e, validate, openAi)
 	storage.StorageSetup(db, e, validate)
+	techniquedex.TechniqueDexSetup(db, e, validate, openAi)
 	skilldex.SkillDexSetup(db, e, validate)
 }

@@ -27,7 +27,7 @@ func (s *SkillDexServiceImpl) UpdateSkillDex(skillDexID uint, request *web.Updat
 		existingSkillDex.Power = *request.Power
 	}
 	if request.BeastDexID != nil {
-		existingSkillDex.BeastDexID = *request.BeastDexID
+		existingSkillDex.BeastDexID = request.BeastDexID
 	}
 
 	if err := s.SkillDexRepository.UpdateSkillDex(&domain.SkillDex{

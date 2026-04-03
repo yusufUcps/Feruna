@@ -9,7 +9,7 @@ type SkillDex struct {
 	Cost  int `gorm:"default:0" json:"cost"`
 	Power int `gorm:"default:0" json:"power"`
 
-	BeastDexID uint `gorm:"index" json:"beast_dex_id"`
+	BeastDexID *uint `gorm:"index" json:"beast_dex_id,omitempty"`
 
 	Attributes []Attribute `gorm:"many2many:skill_dex_atts;" json:"attributes"`
 	Effects    []Effect    `gorm:"foreignKey:SkillDexID" json:"effects"`

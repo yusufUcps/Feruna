@@ -6,13 +6,15 @@ import (
 )
 
 func (s *SkillDexServiceImpl) CreateSkillDex(request *web.CreateSkillDexRequest) (*domain.SkillDex, error) {
+	beastDexID := request.BeastDexID
+
 	skillDex := &domain.SkillDex{
 		Name:        request.Name,
 		Description: request.Description,
 		Type:        request.Type,
 		Cost:        request.Cost,
 		Power:       request.Power,
-		BeastDexID:  request.BeastDexID,
+		BeastDexID:  &beastDexID,
 	}
 
 	if err := s.SkillDexRepository.CreateSkillDex(skillDex, request.AttributeIDs); err != nil {

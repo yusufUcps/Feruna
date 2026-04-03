@@ -9,6 +9,7 @@ import (
 type ItemDexHandler interface {
 	CreateItemDex(ctx echo.Context) error
 	UpdateItemDex(ctx echo.Context) error
+	GenerateItemAndCreate(ctx echo.Context) error
 	DeleteItemDex(ctx echo.Context) error
 	GetItemDexByID(ctx echo.Context) error
 	GetAllItemDex(ctx echo.Context) error
