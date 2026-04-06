@@ -111,7 +111,18 @@ Rules:
 - Keep numbers balanced for an RPG.
 - "rarity" must be exactly one of these 10 levels (ascending): common, uncommon, rare, epic, legendary, mythic, ancient, divine, transcendent, primordial.
 - "quality" must be exactly one of these 10 levels (ascending), starting from baby: baby, juvenile, adolescent, adult, elite, veteran, champion, apex, ascendant, eternal.
-- Generate at least 1 and at most 6 skills.
+- The number of generated skills must follow the beast quality exactly:
+  - baby=1
+  - juvenile=2
+  - adolescent=3
+  - adult=4
+  - elite=5
+  - veteran=6
+  - champion=7
+  - apex=8
+  - ascendant=9
+  - eternal=10
+- Do not generate fewer or more skills than the quality rule above.
 - "beast_dex.description" must be long and highly detailed. A long paragraph is preferred.
 - "beast_dex.description" must describe the beast's physical form in words (body shape, limbs, skin/fur/scales, face, aura, colors, size, posture, movement style, and distinctive visual traits).
 - The description should be vivid and complete so a reader can clearly imagine the beast without seeing an image.
@@ -137,7 +148,7 @@ Rules:
   - Example: defense buff 10% for 3 turns with guaranteed success => stat="defense", change=10, prob=100, time=3.
 - The beast and skills must be consistent with the user's description.
 - "prompt" must be a polished image prompt for generating the beast artwork.
-- If the user requests a number of skills, obey it.`
+- If the user requests a number of skills that conflicts with the quality rule, the quality rule wins.`
 
 func (o *OpenAiImpl) GenerateBeast(ctx context.Context, request web.GenerateBeastRequest) (*web.GenerateBeastResponse, error) {
 	if strings.TrimSpace(request.Description) == "" {
@@ -152,8 +163,8 @@ func (o *OpenAiImpl) GenerateBeast(ctx context.Context, request web.GenerateBeas
 		request.SkillCount = 3
 	}
 
-	if request.SkillCount > 6 {
-		request.SkillCount = 6
+	if request.SkillCount > len(allowedQualityOrder) {
+		request.SkillCount = len(allowedQualityOrder)
 	}
 
 	if strings.TrimSpace(request.Language) == "" {
@@ -162,7 +173,7 @@ func (o *OpenAiImpl) GenerateBeast(ctx context.Context, request web.GenerateBeas
 
 	client := openai.NewClient(o.OpenAIConfig.ApiKey)
 	userPrompt := fmt.Sprintf(
-		"Description: %s\nSkill count: %d\nLanguage: %s\nGenerate a very detailed and long beast_dex.description with rich visual wording.\nReturn field values in the requested language when natural, but keep enum-like type values in English.",
+		"Description: %s\nPreferred skill count: %d\nLanguage: %s\nGenerate a very detailed and long beast_dex.description with rich visual wording.\nThe final skill count must still follow the quality tier rule exactly.\nReturn field values in the requested language when natural, but keep enum-like type values in English.",
 		request.Description,
 		request.SkillCount,
 		request.Language,
@@ -213,6 +224,7 @@ func (o *OpenAiImpl) GenerateBeast(ctx context.Context, request web.GenerateBeas
 	normalizeBeastAttributes(&result)
 	normalizeEffectLines(&result)
 	normalizeSkillRules(&result)
+	normalizeSkillCountByQuality(&result)
 
 	return &result, nil
 }
@@ -385,6 +397,95 @@ func normalizeSkillRules(result *web.GenerateBeastResponse) {
 				effect.Time = 0
 			}
 		}
+	}
+}
+
+func normalizeSkillCountByQuality(result *web.GenerateBeastResponse) {
+	requiredCount := requiredSkillCountForQuality(result.BeastDex.Quality)
+	if requiredCount <= 0 {
+		requiredCount = 1
+	}
+
+	currentSkills := result.BeastDex.SkillDexes
+	if len(currentSkills) > requiredCount {
+		result.BeastDex.SkillDexes = currentSkills[:requiredCount]
+		return
+	}
+
+	if len(currentSkills) == requiredCount {
+		return
+	}
+
+	existingNames := make(map[string]struct{}, len(currentSkills))
+	for _, skill := range currentSkills {
+		key := strings.ToLower(strings.TrimSpace(skill.Name))
+		if key == "" {
+			continue
+		}
+		existingNames[key] = struct{}{}
+	}
+
+	for len(result.BeastDex.SkillDexes) < requiredCount {
+		fallback := buildFallbackSkill(result, len(result.BeastDex.SkillDexes)+1)
+		baseName := strings.ToLower(strings.TrimSpace(fallback.Name))
+		if _, exists := existingNames[baseName]; exists {
+			fallback.Name = fmt.Sprintf("%s %d", fallback.Name, len(result.BeastDex.SkillDexes)+1)
+			baseName = strings.ToLower(strings.TrimSpace(fallback.Name))
+		}
+		existingNames[baseName] = struct{}{}
+		result.BeastDex.SkillDexes = append(result.BeastDex.SkillDexes, fallback)
+	}
+}
+
+func requiredSkillCountForQuality(quality string) int {
+	normalizedQuality := normalizeEnumValue(quality, allowedQualityOrder, "baby")
+	for i, item := range allowedQualityOrder {
+		if item == normalizedQuality {
+			return i + 1
+		}
+	}
+	return 1
+}
+
+func buildFallbackSkill(result *web.GenerateBeastResponse, index int) domain.SkillDex {
+	beastName := strings.TrimSpace(result.BeastDex.Name)
+	if beastName == "" {
+		beastName = "Beast"
+	}
+
+	primaryAttributeName := ""
+	primaryAttributeDescription := ""
+	if len(result.BeastDex.Attributes) > 0 {
+		primaryAttributeName = strings.TrimSpace(result.BeastDex.Attributes[0].Name)
+		primaryAttributeDescription = strings.TrimSpace(result.BeastDex.Attributes[0].Description)
+	}
+
+	power := result.BeastDex.BasePower
+	if power <= 0 {
+		power = 10
+	}
+	power += index * 5
+
+	skillTypeCycle := []string{"active", "passive", "support", "reaction", "ultimate"}
+	skillType := skillTypeCycle[(index-1)%len(skillTypeCycle)]
+
+	description := fmt.Sprintf("A fallback %s skill manifested by %s to keep the generated skill count aligned with its quality tier.", skillType, beastName)
+	attributes := []domain.Attribute{}
+	if primaryAttributeName != "" {
+		attributes = append(attributes, domain.Attribute{
+			Name:        primaryAttributeName,
+			Description: primaryAttributeDescription,
+		})
+	}
+
+	return domain.SkillDex{
+		Name:        fmt.Sprintf("%s Technique %d", beastName, index),
+		Description: description,
+		Type:        skillType,
+		Cost:        max(0, index*5),
+		Power:       power,
+		Attributes:  uniqueAttributes(attributes),
+		Effects:     []domain.Effect{},
 	}
 }
 
