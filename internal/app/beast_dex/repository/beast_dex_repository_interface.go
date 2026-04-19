@@ -8,6 +8,7 @@ import (
 type BeastDexRepository interface {
 	CreateBeastDex(beastDex *domain.BeastDex, attributeIDs []uint, weaknessAttributeIDs []uint) error
 	GetBeastDexByID(beastDexID uint) (*domain.BeastDex, error)
+	GetAllBeastDex() ([]domain.BeastDex, error)
 }
 
 type BeastDexRepositoryImpl struct {

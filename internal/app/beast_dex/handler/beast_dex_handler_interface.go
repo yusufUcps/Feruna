@@ -8,6 +8,7 @@ import (
 
 type BeastDexHandler interface {
 	CreateBeastDex(ctx echo.Context) error
+	GetAllBeastDex(ctx echo.Context) error
 	GetBeastDexByID(ctx echo.Context) error
 	GenerateBeastAndCreate(ctx echo.Context) error
 }

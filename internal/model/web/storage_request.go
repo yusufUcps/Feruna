@@ -12,6 +12,10 @@ type UpdateStorageRequest struct {
 	Quantity  *int  `json:"quantity" validate:"omitempty,gte=0"`
 }
 
+type UpdateStorageQuantityRequest struct {
+	Quantity int `json:"quantity" validate:"required,gt=0"`
+}
+
 type UseStorageItemRequest struct {
 	Quantity int    `json:"quantity" validate:"required,gt=0"`
 	Message  string `json:"message" validate:"max=2000"`

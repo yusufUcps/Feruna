@@ -8,7 +8,9 @@ import (
 	"github.com/yusufUcps/Feruna/internal/app/beast"
 	"github.com/yusufUcps/Feruna/internal/app/beast_dex"
 	"github.com/yusufUcps/Feruna/internal/app/efect"
+	"github.com/yusufUcps/Feruna/internal/app/evolve_recipe"
 	"github.com/yusufUcps/Feruna/internal/app/item_dex"
+	"github.com/yusufUcps/Feruna/internal/app/item_recipe"
 	"github.com/yusufUcps/Feruna/internal/app/skill_dex"
 	"github.com/yusufUcps/Feruna/internal/app/storage"
 	"github.com/yusufUcps/Feruna/internal/app/technique"
@@ -31,8 +33,10 @@ func AppSetup(db *gorm.DB, e *echo.Echo, validate *validator.Validate, openAi op
 	attribute.AttributeSetup(db, e, validate)
 	beast.BeastSetup(db, e, validate, middlewareService)
 	beastdex.BeastDexSetup(db, e, validate, openAi)
+	evolverecipe.EvolveRecipeSetup(db, e, validate, openAi, middlewareService)
 	efect.EfectSetup(db, e, validate)
 	itemdex.ItemDexSetup(db, e, validate, openAi)
+	itemrecipe.ItemRecipeSetup(db, e, validate, openAi, middlewareService)
 	storage.StorageSetup(db, e, validate)
 	technique.TechniqueSetup(db, e, validate, middlewareService)
 	techniquedex.TechniqueDexSetup(db, e, validate, openAi)

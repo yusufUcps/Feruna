@@ -9,7 +9,11 @@ func (r *StorageRepositoryImpl) UseStorage(storage *domain.Storage, history *dom
 	return r.DB.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Model(&domain.Storage{}).
 			Where("id = ?", storage.ID).
-			Updates(storage).Error; err != nil {
+			Updates(map[string]interface{}{
+				"user_id":     storage.UserID,
+				"item_dex_id": storage.ItemDexID,
+				"quantity":    storage.Quantity,
+			}).Error; err != nil {
 			return err
 		}
 

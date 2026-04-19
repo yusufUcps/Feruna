@@ -9,7 +9,9 @@ import (
 
 type OpenAi interface {
 	GenerateBeast(ctx context.Context, request web.GenerateBeastRequest) (*web.GenerateBeastResponse, error)
+	GenerateEvolveRecipe(ctx context.Context, request web.GenerateEvolveRecipeOpenAIRequest) (*web.GenerateBeastResponse, error)
 	GenerateItem(ctx context.Context, request web.GenerateItemRequest) (*web.GenerateItemResponse, error)
+	GenerateItemRecipe(ctx context.Context, request web.GenerateItemRecipeOpenAIRequest) (*web.GenerateItemResponse, error)
 	GenerateTechnique(ctx context.Context, request web.GenerateTechniqueRequest) (*web.GenerateTechniqueResponse, error)
 }
 

@@ -16,6 +16,7 @@ import (
 type BeastDexService interface {
 	CreateBeastDex(request *web.CreateBeastDexRequest) (*domain.BeastDex, error)
 	GetBeastDexByID(beastDexID uint) (*domain.BeastDex, error)
+	GetAllBeastDex() ([]domain.BeastDex, error)
 	GenerateBeastAndCreate(ctx context.Context, request *web.GenerateBeastRequest) (*web.GenerateBeastResponse, error)
 }
 
